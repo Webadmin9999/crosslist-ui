@@ -51,7 +51,41 @@ function buildListing(platform, form) {
   const extras = {
     ebay:      { category:form.category||"—", shippingWeight:form.shippingWeight?`${form.shippingWeight} lbs`:"—" },
     poshmark:  { originalPrice:form.originalPrice?`$${form.originalPrice}`:"—" },
-  function CredentialsPanel({ credStatus, onSave, onRemove }) {
+    vinted:    { shippingCountry:"US" },
+    depop:     { hashtags:form.hashtags||generateHashtags(form) },
+    mercari:   { shippingWeight:form.shippingWeight?`${form.shippingWeight} lbs`:"—", category:form.category||"—" },
+    etsy:      { tags:form.tags||generateHashtags(form), materials:form.materials||"—" },
+    grailed:   { category:form.category||"—", hashtags:form.hashtags||generateHashtags(form) },
+    shopify:   { vendor:form.brand||"—", productType:form.category||"—", status:"active" },
+    esexymale: { material:form.materials||"—", audience:"Men / Gay market" },
+  };
+  return { ...base, ...extras[platform.id] };
+}
+
+function useCredentials() {
+  const [credStatus, setCredStatus] = useState({});
+  const refresh = useCallback(async () => {
+    try {
+      const res  = await fetch(`${API_ROOT}/credentials/status`);
+      const data = await res.json();
+      setCredStatus(data.platforms || {});
+    } catch {}
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const save = async (platform, email, password) => {
+    const res = await fetch(`${API_ROOT}/credentials/${platform}`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Failed to save"); }
+    await refresh();
+  };
+  const remove = async (platform) => {
+    await fetch(`${API_ROOT}/credentials/${platform}`, { method:"DELETE" });
+    await refresh();
+  };
+  return { credStatus, refresh, save, remove };
+}function CredentialsPanel({ credStatus, onSave, onRemove }) {
   const [connecting, setConnecting] = useState(null);
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
